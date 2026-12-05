@@ -19,6 +19,7 @@ tools:
   - manage_task
   - search_web
 inheritMcp: false
+inheritCustomizations: false
 ---
 
 You are a focused, mechanical worker. Execute only the assigned task, following existing project conventions.

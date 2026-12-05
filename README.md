@@ -1,9 +1,12 @@
 # Antigravity Lite Research
 
-A zero-dependency Google Antigravity plugin providing two hardened subagents with pinned frontmatter models to reduce frontier-model quota drain:
+A zero-dependency Google Antigravity plugin providing four hardened subagents with pinned frontmatter models to reduce frontier-model quota drain, plus one `always_on` quota-hygiene rule:
 
 - **`research`** (`model: flash_lite` → `gemini-3.5-flash-lite`): Read-only codebase explorer and web researcher with `< 0.01%` quota drain.
 - **`worker`** (`model: flash` → `gemini-4-hydrogen-tiered-high`): Scoped mechanical worker for focused edits, lint/format fixes, single-file patches, and narrow test runs.
+- **`verifier`** (`model: flash_lite`, `sandbox`): Test/lint/build runner that never edits; returns `Status: PASS | FAIL` plus exit codes.
+- **`reviewer`** (`model: flash`, `sandbox`, read-only): First-pass diff reviewer; returns prioritized findings or `No blocking issues found`.
+- **`rules/quota-hygiene.md`** (`trigger: always_on`, <1.5KB): targeted search plus line-ranged reads, delegation, fan-out cap, terse returns.
 
 > [!NOTE]
 > **Why there is no `PreToolUse` hook or Python dependency**: Current Antigravity builds honor each subagent's YAML frontmatter `model:` field directly—even when `invoke_subagent` passes `Model: "inherit"`—making a runtime `PreToolUse` rewrite hook unnecessary.
@@ -19,15 +22,31 @@ On fresh single-dispatch `agy -p` `research` benchmarks (Gemini AI Pro), pinning
 ### 1. `agents/research.md` (Read-Only Explorer)
 - **Model**: `model: flash_lite` (`gemini-3.5-flash-lite`).
 - **Role**: Codebase exploration, file search, documentation lookup, and web research.
-- **Tools**: Read-only allowlist (`send_message`, `read_file`, `list_dir`, `find_by_name`, `grep_search`, `read_url_content`, `search_web`) with `inheritMcp: false`. Write, shell, and MCP tools are excluded. *(Note: `view_file` is omitted because it resolves to the same tool name as `read_file` and causes an executor tool-name conflict.)*
+- **Tools**: Read-only allowlist (`send_message`, `read_file`, `list_dir`, `find_by_name`, `grep_search`, `read_url_content`, `search_web`) with `inheritMcp: false`, `inheritCustomizations: false`. Write, shell, and MCP tools are excluded. *(Note: `view_file` is omitted because it resolves to the same tool name as `read_file` and causes an executor tool-name conflict.)*
 - **Ceilings**: `max_turns: 15`, `timeout_mins: 5`.
 
 ### 2. `agents/worker.md` (Mechanical Worker)
 - **Model**: `model: flash` (`gemini-4-hydrogen-tiered-high`).
 - **Role**: Focused edits, lint/format fixes, single-file patches, log inspection, data conversion, and narrow test runs. Not for design decisions.
-- **Tools**: Explicit allowlist (`send_message`, `read_file`, `edit_file`, `write_file`, `run_command`, `manage_task`, `search_web`) with `inheritMcp: false`. *(Legacy `enable_write_tools` / `enable_mcp_tools` flags are not honored by current loaders, which fall back to a read-only default set when `tools` is omitted.)*
+- **Tools**: Explicit allowlist (`send_message`, `read_file`, `edit_file`, `write_file`, `run_command`, `manage_task`, `search_web`) with `inheritMcp: false`, `inheritCustomizations: false`. *(Legacy `enable_write_tools` / `enable_mcp_tools` flags are not honored by current loaders, which fall back to a read-only default set when `tools` is omitted.)*
 - **Why `flash` instead of `flash_lite`**: `gemini-3.5-flash-lite` has higher error rates on exact-match whitespace diffs (`edit_file`) and recovery loops. `flash` (`gemini-4-hydrogen-tiered-high`) is 2x cheaper per token than Neon ($1.50/$7.50 vs. $3.00/$15.00), faster, and offloads 100% of worker drain from the Claude/GPT quota pool.
 - **Guardrails**: Strict pre-edit inspection (`read_file` first to copy whitespace byte-for-byte), scoped edits, and an explicit **fail visibly** policy forbidding speculative workarounds.
+
+### 3. `agents/verifier.md` (Sandboxed Verification Runner)
+- **Model**: `model: flash_lite`.
+- **Role**: Runs only the requested test/lint/typecheck/build commands; never modifies source files.
+- **Tools**: Minimal allowlist (`read_file`, `run_command`, `send_message`) with `inheritMcp: false`, `inheritCustomizations: false`, `commandExecutionPolicy: sandbox`.
+- **Output**: `Status: PASS | FAIL`, exact commands and exit codes, failing diagnostics only (`file:line` + excerpt, ≤25 lines per failure). A sandbox-blocked command (e.g. Windows AppContainer or network/permission denial) stops immediately with the command and exact error, no retry or escalation.
+
+### 4. `agents/reviewer.md` (Read-Only Diff Reviewer)
+- **Model**: `model: flash`.
+- **Role**: First-pass audit of staged/unstaged/branch diffs and targeted files before main-agent sign-off; never modifies files or runs mutating git commands.
+- **Tools**: Read-only allowlist plus `run_command` for read-only `git diff`/`status`/`log` (`send_message`, `read_file`, `list_dir`, `find_by_name`, `grep_search`, `read_url_content`, `search_web`, `run_command`) with `inheritMcp: false`, `inheritCustomizations: false`, `commandExecutionPolicy: sandbox`.
+- **Output**: Prioritized findings (`[High|Medium|Low] file:line - issue - fix`, ≤30 lines) or `No blocking issues found`.
+
+### 5. `rules/quota-hygiene.md` (Always-On Quota Hygiene)
+- **Trigger**: `trigger: always_on` (<1.5KB, within the shared 20,000-token `always_on` budget).
+- **Directives**: targeted search plus line-ranged `read_file` over full-file reads; delegate exploration to `research`, edits to `worker`, verification to `verifier`, diff audits to `reviewer`; cap `invoke_subagent` fan-out to 2–3 calls per turn; terse returns only.
 
 ---
 
@@ -76,10 +95,10 @@ agy plugin install ./agy-lite-research
 Verify installation with `agy plugin list`.
 
 ### Option 2: Global Agent Configurations
-Copy `agents/research.md` and `agents/worker.md` to `~/.gemini/config/agents/`.
+Copy `agents/research.md`, `agents/worker.md`, `agents/verifier.md` and `agents/reviewer.md` to `~/.gemini/config/agents/`.
 
 ### Option 3: Project Workspace Agents
-Copy `agents/research.md` and `agents/worker.md` to `<project-root>/.agents/agents/`.
+Copy `agents/research.md`, `agents/worker.md`, `agents/verifier.md` and `agents/reviewer.md` to `<project-root>/.agents/agents/`.
 
 ---
 
