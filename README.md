@@ -31,6 +31,7 @@ On fresh single-dispatch `agy -p` `research` benchmarks (Gemini AI Pro), pinning
 - **Tools**: Explicit allowlist (`send_message`, `read_file`, `edit_file`, `write_file`, `run_command`, `manage_task`, `search_web`) with `inheritMcp: false`, `inheritCustomizations: false`. *(Legacy `enable_write_tools` / `enable_mcp_tools` flags are not honored by current loaders, which fall back to a read-only default set when `tools` is omitted.)*
 - **Why `flash` instead of `flash_lite`**: `gemini-3.5-flash-lite` has higher error rates on exact-match whitespace diffs (`edit_file`) and recovery loops. `flash` (`gemini-4-hydrogen-tiered-high`) is 2x cheaper per token than Neon ($1.50/$7.50 vs. $3.00/$15.00), faster, and offloads 100% of worker drain from the Claude/GPT quota pool.
 - **Guardrails**: Strict pre-edit inspection (`read_file` first to copy whitespace byte-for-byte), scoped edits, and an explicit **fail visibly** policy forbidding speculative workarounds.
+- **Ceilings**: `max_turns: 30`, `timeout_mins: 15`.
 
 ### 3. `agents/verifier.md` (Sandboxed Verification Runner)
 - **Model**: `model: flash_lite`.
@@ -43,7 +44,7 @@ On fresh single-dispatch `agy -p` `research` benchmarks (Gemini AI Pro), pinning
 - **Model**: `model: flash`.
 - **Role**: First-pass audit of staged/unstaged/branch diffs and targeted files before main-agent sign-off; never modifies files or runs mutating git commands.
 - **Tools**: Read-only allowlist plus `run_command` for read-only `git diff`/`status`/`log` (`send_message`, `read_file`, `list_dir`, `find_by_name`, `grep_search`, `read_url_content`, `search_web`, `run_command`) with `inheritMcp: false`, `inheritCustomizations: false`, `commandExecutionPolicy: sandbox`.
-- **Output**: Prioritized findings (`[High|Medium|Low] file:line - issue - fix`, ≤30 lines) or `No blocking issues found`.
+- **Output**: Prioritized findings (`[High|Medium|Low] file:line - issue - fix`, ≤30 lines) or `No blocking issues found`. A sandbox-blocked git command stops immediately with the command and exact error, no retry or escalation.
 - **Ceilings**: `max_turns: 15`, `timeout_mins: 5`.
 
 ### 5. `rules/quota-hygiene.md` (Always-On Quota Hygiene)
