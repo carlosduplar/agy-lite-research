@@ -4,6 +4,8 @@ description: Sandboxed test, lint, typecheck and build runner. Delegate verifica
 model: flash_lite
 subagent: true
 mainAgent: false
+max_turns: 10
+timeout_mins: 5
 inheritMcp: false
 inheritCustomizations: false
 commandExecutionPolicy: sandbox

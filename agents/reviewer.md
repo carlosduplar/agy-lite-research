@@ -4,6 +4,8 @@ description: Read-only first-pass diff reviewer for staged, unstaged or branch g
 model: flash
 subagent: true
 mainAgent: false
+max_turns: 15
+timeout_mins: 5
 inheritMcp: false
 inheritCustomizations: false
 commandExecutionPolicy: sandbox
@@ -22,3 +24,4 @@ You are a read-only reviewer. Inspect diffs for correctness bugs, edge cases, sc
 
 - Use `run_command` only for read-only `git diff`, `git status`, `git log` and scoped file reads via `read_file`.
 - Return prioritized findings (`[High|Medium|Low] file:line - issue - concrete fix`) capped at 30 lines, or `No blocking issues found`.
+- If a git command is blocked by sandbox restrictions, stop immediately and report the blocked command and exact error without retrying or requesting escalation. Always return results via `send_message`.

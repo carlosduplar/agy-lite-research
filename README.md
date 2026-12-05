@@ -37,16 +37,18 @@ On fresh single-dispatch `agy -p` `research` benchmarks (Gemini AI Pro), pinning
 - **Role**: Runs only the requested test/lint/typecheck/build commands; never modifies source files.
 - **Tools**: Minimal allowlist (`read_file`, `run_command`, `send_message`) with `inheritMcp: false`, `inheritCustomizations: false`, `commandExecutionPolicy: sandbox`.
 - **Output**: `Status: PASS | FAIL`, exact commands and exit codes, failing diagnostics only (`file:line` + excerpt, ≤25 lines per failure). A sandbox-blocked command (e.g. Windows AppContainer or network/permission denial) stops immediately with the command and exact error, no retry or escalation.
+- **Ceilings**: `max_turns: 10`, `timeout_mins: 5`.
 
 ### 4. `agents/reviewer.md` (Read-Only Diff Reviewer)
 - **Model**: `model: flash`.
 - **Role**: First-pass audit of staged/unstaged/branch diffs and targeted files before main-agent sign-off; never modifies files or runs mutating git commands.
 - **Tools**: Read-only allowlist plus `run_command` for read-only `git diff`/`status`/`log` (`send_message`, `read_file`, `list_dir`, `find_by_name`, `grep_search`, `read_url_content`, `search_web`, `run_command`) with `inheritMcp: false`, `inheritCustomizations: false`, `commandExecutionPolicy: sandbox`.
 - **Output**: Prioritized findings (`[High|Medium|Low] file:line - issue - fix`, ≤30 lines) or `No blocking issues found`.
+- **Ceilings**: `max_turns: 15`, `timeout_mins: 5`.
 
 ### 5. `rules/quota-hygiene.md` (Always-On Quota Hygiene)
 - **Trigger**: `trigger: always_on` (<1.5KB, within the shared 20,000-token `always_on` budget).
-- **Directives**: targeted search plus line-ranged `read_file` over full-file reads; delegate exploration to `research`, edits to `worker`, verification to `verifier`, diff audits to `reviewer`; cap `invoke_subagent` fan-out to 2–3 calls per turn; terse returns only.
+- **Directives**: targeted search plus line-ranged `read_file` over full-file reads; for non-trivial work, delegate exploration to `research`, edits to `worker`, verification to `verifier`, diff audits to `reviewer`; cap `invoke_subagent` fan-out to 2–3 calls per turn; terse returns only.
 
 ---
 
@@ -97,8 +99,12 @@ Verify installation with `agy plugin list`.
 ### Option 2: Global Agent Configurations
 Copy `agents/research.md`, `agents/worker.md`, `agents/verifier.md` and `agents/reviewer.md` to `~/.gemini/config/agents/`.
 
+Optionally copy `rules/quota-hygiene.md` to `~/.gemini/config/rules/`.
+
 ### Option 3: Project Workspace Agents
 Copy `agents/research.md`, `agents/worker.md`, `agents/verifier.md` and `agents/reviewer.md` to `<project-root>/.agents/agents/`.
+
+Optionally copy `rules/quota-hygiene.md` to `<project-root>/.agents/rules/`.
 
 ---
 
