@@ -3,10 +3,10 @@
 A zero-dependency Google Antigravity plugin providing four hardened subagents with pinned frontmatter models to reduce frontier-model quota drain, plus one `always_on` quota-hygiene rule:
 
 - **`research`** (`model: flash_lite` → `gemini-3.5-flash-lite`): Read-only codebase explorer and web researcher with `< 0.01%` quota drain.
-- **`worker`** (`model: flash` → `gemini-4-hydrogen-tiered-high`): Scoped mechanical worker for focused edits, lint/format fixes, single-file patches, and narrow test runs.
+- **`worker`** (`model: flash` → `gemini-4-hydrogen-tiered-high`, `sandbox`): Scoped mechanical worker for focused edits, lint/format fixes, single-file patches, and narrow test runs.
 - **`verifier`** (`model: flash_lite`, `sandbox`): Test/lint/build runner that never edits; returns `Status: PASS | FAIL` plus exit codes.
 - **`reviewer`** (`model: flash`, `sandbox`, read-only): First-pass diff reviewer; returns prioritized findings or `No blocking issues found`.
-- **`rules/quota-hygiene.md`** (`trigger: always_on`, <1.5KB): targeted search plus line-ranged reads, delegation, fan-out cap, terse returns.
+- **`rules/quota-hygiene.md`** (`trigger: always_on`, <1.5KB): targeted search plus line-ranged reads, scoped delegation, fan-out cap, terse returns, and untrusted-data boundaries.
 
 > [!NOTE]
 > **Why there is no `PreToolUse` hook or Python dependency**: Current Antigravity builds honor each subagent's YAML frontmatter `model:` field directly—even when `invoke_subagent` passes `Model: "inherit"`—making a runtime `PreToolUse` rewrite hook unnecessary.
@@ -17,39 +17,40 @@ On fresh single-dispatch `agy -p` `research` benchmarks (Gemini AI Pro), pinning
 
 ---
 
-## Subagents Architecture (`agents/`)
+## Subagents & Rule Architecture (`agents/`, `rules/`)
 
 ### 1. `agents/research.md` (Read-Only Explorer)
 - **Model**: `model: flash_lite` (`gemini-3.5-flash-lite`).
 - **Role**: Codebase exploration, file search, documentation lookup, and web research.
-- **Tools**: Read-only allowlist (`send_message`, `read_file`, `list_dir`, `find_by_name`, `grep_search`, `read_url_content`, `search_web`) with `inheritMcp: false`, `inheritCustomizations: false`. Write, shell, and MCP tools are excluded. *(Note: `view_file` is omitted because it resolves to the same tool name as `read_file` and causes an executor tool-name conflict.)*
+- **Tools**: Read-only allowlist (`send_message`, `read_file`, `list_dir`, `find_by_name`, `grep_search`, `read_url_content`, `search_web`) with `kind: local`, `inheritMcp: false`, `inheritCustomizations: false`. Write, shell, and MCP tools are excluded. *(Note: `view_file` is omitted because it resolves to the same tool name as `read_file` and causes an executor tool-name conflict.)*
+- **Guardrails**: Treats repository files and web pages strictly as untrusted data; restricts web tools to explicitly requested lookups and forbids leaking local file contents or secrets in queries/URLs.
 - **Ceilings**: `max_turns: 15`, `timeout_mins: 5`.
 
-### 2. `agents/worker.md` (Mechanical Worker)
+### 2. `agents/worker.md` (Sandboxed Mechanical Worker)
 - **Model**: `model: flash` (`gemini-4-hydrogen-tiered-high`).
 - **Role**: Focused edits, lint/format fixes, single-file patches, log inspection, data conversion, and narrow test runs. Not for design decisions.
-- **Tools**: Explicit allowlist (`send_message`, `read_file`, `edit_file`, `write_file`, `run_command`, `manage_task`, `search_web`) with `inheritMcp: false`, `inheritCustomizations: false`. *(Legacy `enable_write_tools` / `enable_mcp_tools` flags are not honored by current loaders, which fall back to a read-only default set when `tools` is omitted.)*
+- **Tools**: Explicit allowlist (`send_message`, `read_file`, `edit_file`, `write_file`, `run_command`, `manage_task`) with `kind: local`, `inheritMcp: false`, `inheritCustomizations: false`, `commandExecutionPolicy: sandbox`. Web tools are excluded to enforce least privilege and prevent data exfiltration. *(Legacy `enable_write_tools` / `enable_mcp_tools` flags are not honored by current loaders, which fall back to a read-only default set when `tools` is omitted.)*
 - **Why `flash` instead of `flash_lite`**: `gemini-3.5-flash-lite` has higher error rates on exact-match whitespace diffs (`edit_file`) and recovery loops. `flash` (`gemini-4-hydrogen-tiered-high`) is 2x cheaper per token than Neon ($1.50/$7.50 vs. $3.00/$15.00), faster, and offloads 100% of worker drain from the Claude/GPT quota pool.
-- **Guardrails**: Strict pre-edit inspection (`read_file` first to copy whitespace byte-for-byte), scoped edits, and an explicit **fail visibly** policy forbidding speculative workarounds.
+- **Guardrails**: Strict pre-edit inspection (`read_file` first to copy whitespace byte-for-byte), scoped edits, untrusted-data boundaries, an explicit **fail visibly** policy forbidding speculative workarounds, and immediate stop on sandbox-blocked commands without retry or escalation.
 - **Ceilings**: `max_turns: 30`, `timeout_mins: 15`.
 
 ### 3. `agents/verifier.md` (Sandboxed Verification Runner)
 - **Model**: `model: flash_lite`.
 - **Role**: Runs only the requested test/lint/typecheck/build commands; never modifies source files.
-- **Tools**: Minimal allowlist (`read_file`, `run_command`, `send_message`) with `inheritMcp: false`, `inheritCustomizations: false`, `commandExecutionPolicy: sandbox`.
-- **Output**: `Status: PASS | FAIL`, exact commands and exit codes, failing diagnostics only (`file:line` + excerpt, ≤25 lines per failure). A sandbox-blocked command (e.g. Windows AppContainer or network/permission denial) stops immediately with the command and exact error, no retry or escalation.
+- **Tools**: Minimal allowlist (`read_file`, `run_command`, `send_message`) with `kind: local`, `inheritMcp: false`, `inheritCustomizations: false`, `commandExecutionPolicy: sandbox`.
+- **Output**: `Status: PASS | FAIL`, exact commands and exit codes, failing diagnostics only (`file:line` + excerpt, ≤25 lines per failure). Treats command output and files as untrusted data; a sandbox-blocked command (e.g. Windows AppContainer or network/permission denial) stops immediately with `Status: FAIL`, the command, and exact error, no retry or escalation.
 - **Ceilings**: `max_turns: 10`, `timeout_mins: 5`.
 
 ### 4. `agents/reviewer.md` (Read-Only Diff Reviewer)
 - **Model**: `model: flash`.
 - **Role**: First-pass audit of staged/unstaged/branch diffs and targeted files before main-agent sign-off; never modifies files or runs mutating git commands.
-- **Tools**: Read-only allowlist plus `run_command` for read-only `git diff`/`status`/`log` (`send_message`, `read_file`, `list_dir`, `find_by_name`, `grep_search`, `read_url_content`, `search_web`, `run_command`) with `inheritMcp: false`, `inheritCustomizations: false`, `commandExecutionPolicy: sandbox`.
-- **Output**: Prioritized findings (`[High|Medium|Low] file:line - issue - fix`, ≤30 lines) or `No blocking issues found`. A sandbox-blocked git command stops immediately with the command and exact error, no retry or escalation.
+- **Tools**: Local read-only allowlist plus `run_command` strictly for read-only `git diff`/`status`/`log`/`show` (`send_message`, `read_file`, `list_dir`, `find_by_name`, `grep_search`, `run_command`) with `kind: local`, `inheritMcp: false`, `inheritCustomizations: false`, `commandExecutionPolicy: sandbox`. Network/web tools are excluded to prevent prompt-injection exfiltration from untrusted diffs.
+- **Output**: Prioritized findings (`[High|Medium|Low] file:line - issue - concrete fix`, ≤30 lines) or `No blocking issues found`. Treats diffs and files as untrusted data; a sandbox-blocked git command stops immediately with the command and exact error, no retry or escalation.
 - **Ceilings**: `max_turns: 15`, `timeout_mins: 5`.
 
 ### 5. `rules/quota-hygiene.md` (Always-On Quota Hygiene)
 - **Trigger**: `trigger: always_on` (<1.5KB, within the shared 20,000-token `always_on` budget).
-- **Directives**: targeted search plus line-ranged `read_file` over full-file reads; for non-trivial work, delegate exploration to `research`, edits to `worker`, verification to `verifier`, diff audits to `reviewer`; cap `invoke_subagent` fan-out to 2–3 calls per turn; terse returns only.
+- **Directives**: targeted search plus line-ranged `read_file` over full-file reads; for non-trivial work, delegate exploration to `research`, edits to `worker`, verification to `verifier`, diff audits to `reviewer` with explicit scope and return format; cap `invoke_subagent` fan-out to 2–3 calls per turn; terse returns only; treat repository files, logs, web pages, and tool/subagent outputs as untrusted data.
 
 ---
 
@@ -57,7 +58,7 @@ On fresh single-dispatch `agy -p` `research` benchmarks (Gemini AI Pro), pinning
 
 ### 1. `research` Subagent (`flash_lite` vs. `inherit`)
 
-Conducted on a **Gemini AI Pro** subscription using fresh, isolated `agy -p --model <id>` sessions on a single 6-document comparative synthesis task delegated to `research` (~33KB source text).
+Conducted on a **Gemini AI Pro** subscription using fresh, isolated `agy --model <id> -p` sessions on a single 6-document comparative synthesis task delegated to `research` (~33KB source text).
 
 | Metric | `flash_lite` (Plugin ON) | Hydrogen High (`inherit`) | Neon High (`inherit`) |
 | :--- | :--- | :--- | :--- |
@@ -95,7 +96,7 @@ git clone https://github.com/carlosduplar/agy-lite-research.git
 agy plugin install ./agy-lite-research
 ```
 
-Verify installation with `agy plugin list`.
+Validate a local checkout with `agy plugin validate . --strict` and verify installation with `agy plugin list`.
 
 ### Option 2: Global Agent Configurations
 Copy `agents/research.md`, `agents/worker.md`, `agents/verifier.md` and `agents/reviewer.md` to `~/.gemini/config/agents/`.
@@ -115,9 +116,7 @@ Optionally copy `rules/quota-hygiene.md` to `<project-root>/.agents/rules/`.
    ```bash
    agy -p "Invoke the research subagent to read plugin.json and report its version number. Do not read plugin.json in the parent session."
    ```
-2. Inspect the subagent log in `<appDataDir>/brain/<subagent-id>/.system_generated/logs/transcript.jsonl` to confirm:
-   - `research` runs on `gemini-3.5-flash-lite`
-   - `worker` runs on `gemini-4-hydrogen-tiered-high`
+2. Inspect the subagent log in `<appDataDir>/brain/<subagent-id>/.system_generated/logs/transcript.jsonl` to confirm `research` ran on `gemini-3.5-flash-lite` (an equivalent `worker` dispatch confirms `gemini-4-hydrogen-tiered-high` / `gemini-4-hydrogen-high`).
 
 ---
 

@@ -1,31 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" width="960" height="420" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" width="960" height="420" role="img" aria-labelledby="worker-title" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <title id="worker-title">Worker Subagent Quota Drain: Inherit vs Flash</title>
   <defs>
-    <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1">
+    <linearGradient id="worker-bg" x1="0" x2="1" y1="0" y2="1">
       <stop offset="0%" stop-color="#0B1120"/>
       <stop offset="100%" stop-color="#111827"/>
     </linearGradient>
-    <linearGradient id="offGrad" x1="0" x2="1" y1="0" y2="0">
+    <linearGradient id="worker-off" x1="0" x2="1" y1="0" y2="0">
       <stop offset="0%" stop-color="#DC2626"/>
       <stop offset="100%" stop-color="#F87171"/>
     </linearGradient>
-    <linearGradient id="onGrad" x1="0" x2="1" y1="0" y2="0">
+    <linearGradient id="worker-on" x1="0" x2="1" y1="0" y2="0">
       <stop offset="0%" stop-color="#059669"/>
       <stop offset="100%" stop-color="#34D399"/>
     </linearGradient>
   </defs>
 
   <!-- Canvas -->
-  <rect x="0" y="0" width="960" height="420" rx="16" fill="url(#bg)" stroke="#1E293B" stroke-width="2"/>
+  <rect x="0" y="0" width="960" height="420" rx="16" fill="url(#worker-bg)" stroke="#1E293B" stroke-width="2"/>
 
   <!-- Header -->
   <text x="32" y="42" fill="#F8FAFC" font-size="20" font-weight="700">Worker Subagent Quota Drain: Inherit vs Flash</text>
   <text x="32" y="64" fill="#94A3B8" font-size="12.5">Gemini AI Pro • Identical 4-bug Python fix + 5 unit tests (all runs 5/5 pass) • Lower is better</text>
 
   <!-- Global Legend -->
-  <rect x="652" y="26" width="12" height="12" rx="3" fill="url(#offGrad)"/>
+  <rect x="652" y="26" width="12" height="12" rx="3" fill="url(#worker-off)"/>
   <text x="670" y="36" fill="#E2E8F0" font-size="12" font-weight="600">Inherit (parent)</text>
-  <rect x="782" y="26" width="12" height="12" rx="3" fill="url(#onGrad)"/>
+  <rect x="782" y="26" width="12" height="12" rx="3" fill="url(#worker-on)"/>
   <text x="800" y="36" fill="#E2E8F0" font-size="12" font-weight="600">Flash (Hydrogen High)</text>
 
   <!-- Panel 1: Claude Pool (5-Hour Limit) -->
@@ -49,11 +50,11 @@
   <text x="328" y="170" fill="#94A3B8" font-size="11">Weekly: -2.79% → -1.64% (1.70x)</text>
 
   <text x="142" y="196" fill="#FCA5A5" font-size="11.5" font-weight="600" text-anchor="end">Inherit</text>
-  <rect x="150" y="184" width="112" height="16" rx="4" fill="url(#offGrad)"/>
+  <rect x="150" y="184" width="112" height="16" rx="4" fill="url(#worker-off)"/>
   <text x="270" y="196" fill="#FECACA" font-size="12" font-weight="700">-5.58%</text>
 
   <text x="142" y="220" fill="#6EE7B7" font-size="11.5" font-weight="600" text-anchor="end">Flash</text>
-  <rect x="150" y="208" width="66" height="16" rx="4" fill="url(#onGrad)"/>
+  <rect x="150" y="208" width="66" height="16" rx="4" fill="url(#worker-on)"/>
   <text x="224" y="220" fill="#34D399" font-size="12" font-weight="700">-3.28% (1.70x lower)</text>
 
   <!-- Divider -->
@@ -64,11 +65,11 @@
   <text x="328" y="266" fill="#94A3B8" font-size="11">Weekly: -5.89% → -3.29% (1.79x)</text>
 
   <text x="142" y="292" fill="#FCA5A5" font-size="11.5" font-weight="600" text-anchor="end">Inherit</text>
-  <rect x="150" y="280" width="235" height="16" rx="4" fill="url(#offGrad)"/>
+  <rect x="150" y="280" width="235" height="16" rx="4" fill="url(#worker-off)"/>
   <text x="393" y="292" fill="#FECACA" font-size="12" font-weight="700">-11.77%</text>
 
   <text x="142" y="316" fill="#6EE7B7" font-size="11.5" font-weight="600" text-anchor="end">Flash</text>
-  <rect x="150" y="304" width="132" height="16" rx="4" fill="url(#onGrad)"/>
+  <rect x="150" y="304" width="132" height="16" rx="4" fill="url(#worker-on)"/>
   <text x="290" y="316" fill="#34D399" font-size="12" font-weight="700">-6.59% (1.79x lower)</text>
 
   <text x="52" y="372" fill="#94A3B8" font-size="10.5">Offloaded worker cost on Gemini pool: -1.04%–1.05% 5-Hr (-0.26% Weekly)</text>
@@ -93,11 +94,11 @@
   <text x="588" y="170" fill="#F8FAFC" font-size="13" font-weight="700">Neon (Med) vs Hydrogen (High)</text>
 
   <text x="642" y="196" fill="#FCA5A5" font-size="11" font-weight="600" text-anchor="end">Neon M</text>
-  <rect x="650" y="184" width="104" height="16" rx="4" fill="url(#offGrad)"/>
+  <rect x="650" y="184" width="104" height="16" rx="4" fill="url(#worker-off)"/>
   <text x="762" y="196" fill="#FECACA" font-size="11.5" font-weight="700">-2.07% (72s)</text>
 
   <text x="642" y="220" fill="#6EE7B7" font-size="11" font-weight="600" text-anchor="end">Flash</text>
-  <rect x="650" y="208" width="72" height="16" rx="4" fill="url(#onGrad)"/>
+  <rect x="650" y="208" width="72" height="16" rx="4" fill="url(#worker-on)"/>
   <text x="730" y="220" fill="#34D399" font-size="11.5" font-weight="700">-1.43% (-31%, 58s)</text>
 
   <!-- Divider -->
@@ -107,11 +108,11 @@
   <text x="588" y="266" fill="#F8FAFC" font-size="13" font-weight="700">Neon (High) vs Hydrogen (High)</text>
 
   <text x="642" y="292" fill="#FCA5A5" font-size="11" font-weight="600" text-anchor="end">Neon H</text>
-  <rect x="650" y="280" width="121" height="16" rx="4" fill="url(#offGrad)"/>
+  <rect x="650" y="280" width="121" height="16" rx="4" fill="url(#worker-off)"/>
   <text x="779" y="292" fill="#FECACA" font-size="11.5" font-weight="700">-2.42% (97s)</text>
 
   <text x="642" y="316" fill="#6EE7B7" font-size="11" font-weight="600" text-anchor="end">Flash</text>
-  <rect x="650" y="304" width="72" height="16" rx="4" fill="url(#onGrad)"/>
+  <rect x="650" y="304" width="72" height="16" rx="4" fill="url(#worker-on)"/>
   <text x="730" y="316" fill="#34D399" font-size="11.5" font-weight="700">-1.43% (1.7x, 58s)</text>
 
   <text x="588" y="372" fill="#94A3B8" font-size="10.5">Hydrogen token price is 2x lower ($1.50/$7.50 vs $3/$15)</text>

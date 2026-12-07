@@ -1,8 +1,8 @@
 {
   "name": "agy-lite-research",
   "displayName": "Research Flash-Lite Quota Saver",
-  "description": "Zero-dependency Antigravity plugin with hardened research (flash_lite), worker (flash), sandboxed verifier and reviewer subagents plus an always_on quota-hygiene rule.",
-  "version": "1.2.1",
+  "description": "Zero-dependency Antigravity plugin with hardened read-only research (flash_lite) and sandboxed worker (flash), verifier (flash_lite), and reviewer (flash) subagents plus an always_on quota-hygiene rule.",
+  "version": "1.2.2",
   "author": {
     "name": "carlosduplar",
     "url": "https://github.com/carlosduplar"
