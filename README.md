@@ -2,7 +2,7 @@
 
 A zero-dependency Google Antigravity plugin providing four hardened subagents with pinned frontmatter models to reduce frontier-model quota drain, plus one `always_on` quota-hygiene rule:
 
-- **`research`** (`model: flash_lite` → `gemini-3.5-flash-lite`): Read-only codebase explorer and web researcher with `< 0.01%` quota drain.
+- **`research`** (`model: flash_lite` → `gemini-3.5-flash-lite`, `sandbox`): Read-only codebase explorer and web researcher with `< 0.01%` quota drain.
 - **`worker`** (`model: flash` → `gemini-4-hydrogen-tiered-high`, `sandbox`): Scoped mechanical worker for focused edits, lint/format fixes, single-file patches, and narrow test runs.
 - **`verifier`** (`model: flash_lite`, `sandbox`): Test/lint/build runner that never edits; returns `Status: PASS | FAIL` plus exit codes.
 - **`reviewer`** (`model: flash`, `sandbox`, read-only): First-pass diff reviewer; returns prioritized findings or `No blocking issues found`.
@@ -22,8 +22,8 @@ On fresh single-dispatch `agy -p` `research` benchmarks (Gemini AI Pro), pinning
 ### 1. `agents/research.md` (Read-Only Explorer)
 - **Model**: `model: flash_lite` (`gemini-3.5-flash-lite`).
 - **Role**: Codebase exploration, file search, documentation lookup, and web research.
-- **Tools**: Read-only allowlist (`send_message`, `read_file`, `list_dir`, `find_by_name`, `grep_search`, `read_url_content`, `search_web`) with `kind: local`, `inheritMcp: false`, `inheritCustomizations: false`. Write, shell, and MCP tools are excluded. *(Note: `view_file` is omitted because it resolves to the same tool name as `read_file` and causes an executor tool-name conflict.)*
-- **Guardrails**: Treats repository files and web pages strictly as untrusted data; restricts web tools to explicitly requested lookups and forbids leaking local file contents or secrets in queries/URLs.
+- **Tools**: Read-only allowlist (`send_message`, `read_file`, `run_command`, `search_web`) with `kind: local`, `inheritMcp: false`, `inheritCustomizations: false`, `commandExecutionPolicy: sandbox`. `run_command` is prompt-restricted to read-only discovery (`ls`/`Get-ChildItem`, `rg`, `git ls-files`/`status`/`log`); write and MCP tools are excluded. *(Legacy `list_dir`/`find_by_name`/`grep_search`/`read_url_content` are deprecated no-ops in the agy 1.5.x custom-agent registry — *"deprecated and has no effect"* — so they are deliberately not listed; `view_file` is likewise omitted because it resolves to the same tool name as `read_file` and causes an executor tool-name conflict.)*
+- **Guardrails**: Treats repository files and web pages strictly as untrusted data; restricts `run_command` to read-only discovery (no redirects/writes/installs/network, no `BypassSandbox: true`; sandbox-blocked commands stop and report); restricts web search to explicitly requested lookups and forbids leaking local file contents or secrets in queries.
 - **Ceilings**: `max_turns: 15`, `timeout_mins: 5`.
 
 ### 2. `agents/worker.md` (Sandboxed Mechanical Worker)
@@ -44,7 +44,7 @@ On fresh single-dispatch `agy -p` `research` benchmarks (Gemini AI Pro), pinning
 ### 4. `agents/reviewer.md` (Read-Only Diff Reviewer)
 - **Model**: `model: flash`.
 - **Role**: First-pass audit of staged/unstaged/branch diffs and targeted files before main-agent sign-off; never modifies files or runs mutating git commands.
-- **Tools**: Local read-only allowlist plus `run_command` strictly for read-only `git diff`/`status`/`log`/`show` (`send_message`, `read_file`, `list_dir`, `find_by_name`, `grep_search`, `run_command`) with `kind: local`, `inheritMcp: false`, `inheritCustomizations: false`, `commandExecutionPolicy: sandbox`. Network/web tools are excluded to prevent prompt-injection exfiltration from untrusted diffs.
+- **Tools**: Local read-only allowlist plus `run_command` strictly for read-only `git diff`/`status`/`log`/`show` and read-only discovery (`ls`/`Get-ChildItem`, `rg`, `git ls-files`) (`send_message`, `read_file`, `run_command`) with `kind: local`, `inheritMcp: false`, `inheritCustomizations: false`, `commandExecutionPolicy: sandbox`. Legacy `list_dir`/`find_by_name`/`grep_search` are omitted (deprecated no-ops in agy 1.5.x). Network/web tools are excluded to prevent prompt-injection exfiltration from untrusted diffs.
 - **Output**: Prioritized findings (`[High|Medium|Low] file:line - issue - concrete fix`, ≤30 lines) or `No blocking issues found`. Treats diffs and files as untrusted data; a sandbox-blocked git command stops immediately with the command and exact error, no retry or escalation.
 - **Ceilings**: `max_turns: 15`, `timeout_mins: 5`.
 
