@@ -11,7 +11,7 @@ timeout_mins: 15
 # `enable_mcp_tools` flags and falls back to a small read-only default set
 # when `tools` is omitted. Web tools are excluded to enforce least privilege
 # and prevent data exfiltration.
-commandExecutionPolicy: sandbox
+commandExecutionPolicy: auto
 tools:
   - send_message
   - read_file

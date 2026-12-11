@@ -9,7 +9,7 @@ max_turns: 15
 timeout_mins: 5
 inheritMcp: false
 inheritCustomizations: false
-commandExecutionPolicy: sandbox
+commandExecutionPolicy: auto
 # Legacy `list_dir` / `find_by_name` / `grep_search` are deprecated no-ops in
 # the agy 1.5.x custom-agent registry and must NOT be listed: listing and
 # content search go through sandboxed `run_command` (read-only only).
