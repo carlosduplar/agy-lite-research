@@ -9,7 +9,7 @@ max_turns: 10
 timeout_mins: 5
 inheritMcp: false
 inheritCustomizations: false
-commandExecutionPolicy: auto
+commandExecutionPolicy: eager
 tools:
   - read_file
   - run_command

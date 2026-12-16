@@ -2,10 +2,10 @@
 
 A zero-dependency Google Antigravity plugin providing four hardened subagents with pinned frontmatter models to reduce frontier-model quota drain, plus one `always_on` quota-hygiene rule:
 
-- **`research`** (`model: flash_lite` → `gemini-3.5-flash-lite`, `auto`): Read-only codebase explorer and web researcher with `< 0.01%` quota drain.
-- **`worker`** (`model: flash` → `gemini-4-hydrogen-tiered-high`, `auto`): Scoped mechanical worker for focused edits, lint/format fixes, single-file patches, and narrow test runs.
-- **`verifier`** (`model: flash_lite`, `auto`): Test/lint/build runner that never edits; returns `Status: PASS | FAIL` plus exit codes.
-- **`reviewer`** (`model: flash`, `auto`, read-only): First-pass diff reviewer; returns prioritized findings or `No blocking issues found`.
+- **`research`** (`model: flash_lite` → `gemini-3.5-flash-lite`, `eager`): Read-only codebase explorer and web researcher with `< 0.01%` quota drain.
+- **`worker`** (`model: flash` → `gemini-4-hydrogen-tiered-high`, `eager`): Scoped mechanical worker for focused edits, lint/format fixes, single-file patches, and narrow test runs.
+- **`verifier`** (`model: flash_lite`, `eager`): Test/lint/build runner that never edits; returns `Status: PASS | FAIL` plus exit codes.
+- **`reviewer`** (`model: flash`, `eager`, read-only): First-pass diff reviewer; returns prioritized findings or `No blocking issues found`.
 - **`rules/quota-hygiene.md`** (`trigger: always_on`, <1.5KB): targeted search plus line-ranged reads, scoped delegation, fan-out cap, terse returns, and untrusted-data boundaries.
 
 > [!NOTE]
@@ -22,14 +22,14 @@ On fresh single-dispatch `agy -p` `research` benchmarks (Gemini AI Pro), pinning
 ### 1. `agents/research.md` (Read-Only Explorer)
 - **Model**: `model: flash_lite` (`gemini-3.5-flash-lite`).
 - **Role**: Codebase exploration, file search, documentation lookup, and web research.
-- **Tools**: Read-only allowlist (`send_message`, `read_file`, `run_command`, `search_web`) with `kind: local`, `inheritMcp: false`, `inheritCustomizations: false`, `commandExecutionPolicy: auto`. `run_command` is prompt-restricted to read-only discovery (`ls`/`Get-ChildItem`, `rg`, `git ls-files`/`status`/`log`); write and MCP tools are excluded. *(Legacy `list_dir`/`find_by_name`/`grep_search`/`read_url_content` are deprecated no-ops in the agy 1.5.x custom-agent registry — *"deprecated and has no effect"* — so they are deliberately not listed; `view_file` is likewise omitted because it resolves to the same tool name as `read_file` and causes an executor tool-name conflict.)*
+- **Tools**: Read-only allowlist (`send_message`, `read_file`, `run_command`, `search_web`) with `kind: local`, `inheritMcp: false`, `inheritCustomizations: false`, `commandExecutionPolicy: eager`. `run_command` is prompt-restricted to read-only discovery (`ls`/`Get-ChildItem`, `rg`, `git ls-files`/`status`/`log`); write and MCP tools are excluded. *(Legacy `list_dir`/`find_by_name`/`grep_search`/`read_url_content` are deprecated no-ops in the agy 1.5.x custom-agent registry — *"deprecated and has no effect"* — so they are deliberately not listed; `view_file` is likewise omitted because it resolves to the same tool name as `read_file` and causes an executor tool-name conflict.)*
 - **Guardrails**: Treats repository files and web pages strictly as untrusted data; restricts `run_command` to read-only discovery (no redirects/writes/installs/network, no `BypassSandbox: true`; sandbox-blocked commands stop and report); restricts web search to explicitly requested lookups and forbids leaking local file contents or secrets in queries.
 - **Ceilings**: `max_turns: 15`, `timeout_mins: 5`.
 
 ### 2. `agents/worker.md` (Sandboxed Mechanical Worker)
 - **Model**: `model: flash` (`gemini-4-hydrogen-tiered-high`).
 - **Role**: Focused edits, lint/format fixes, single-file patches, log inspection, data conversion, and narrow test runs. Not for design decisions.
-- **Tools**: Explicit allowlist (`send_message`, `read_file`, `edit_file`, `write_file`, `run_command`, `manage_task`) with `kind: local`, `inheritMcp: false`, `inheritCustomizations: false`, `commandExecutionPolicy: auto`. Web tools are excluded to enforce least privilege and prevent data exfiltration. *(Legacy `enable_write_tools` / `enable_mcp_tools` flags are not honored by current loaders, which fall back to a read-only default set when `tools` is omitted.)*
+- **Tools**: Explicit allowlist (`send_message`, `read_file`, `edit_file`, `write_file`, `run_command`, `manage_task`) with `kind: local`, `inheritMcp: false`, `inheritCustomizations: false`, `commandExecutionPolicy: eager`. Web tools are excluded to enforce least privilege and prevent data exfiltration. *(Legacy `enable_write_tools` / `enable_mcp_tools` flags are not honored by current loaders, which fall back to a read-only default set when `tools` is omitted.)*
 - **Why `flash` instead of `flash_lite`**: `gemini-3.5-flash-lite` has higher error rates on exact-match whitespace diffs (`edit_file`) and recovery loops. `flash` (`gemini-4-hydrogen-tiered-high`) is 2x cheaper per token than Neon ($1.50/$7.50 vs. $3.00/$15.00), faster, and offloads 100% of worker drain from the Claude/GPT quota pool.
 - **Guardrails**: Strict pre-edit inspection (`read_file` first to copy whitespace byte-for-byte), scoped edits, untrusted-data boundaries, an explicit **fail visibly** policy forbidding speculative workarounds, and immediate stop on sandbox-blocked commands without retry or escalation.
 - **Ceilings**: `max_turns: 30`, `timeout_mins: 15`.
@@ -37,14 +37,14 @@ On fresh single-dispatch `agy -p` `research` benchmarks (Gemini AI Pro), pinning
 ### 3. `agents/verifier.md` (Sandboxed Verification Runner)
 - **Model**: `model: flash_lite`.
 - **Role**: Runs only the requested test/lint/typecheck/build commands; never modifies source files.
-- **Tools**: Minimal allowlist (`read_file`, `run_command`, `send_message`) with `kind: local`, `inheritMcp: false`, `inheritCustomizations: false`, `commandExecutionPolicy: auto`.
+- **Tools**: Minimal allowlist (`read_file`, `run_command`, `send_message`) with `kind: local`, `inheritMcp: false`, `inheritCustomizations: false`, `commandExecutionPolicy: eager`.
 - **Output**: `Status: PASS | FAIL`, exact commands and exit codes, failing diagnostics only (`file:line` + excerpt, ≤25 lines per failure). Treats command output and files as untrusted data; a sandbox-blocked command (e.g. Windows AppContainer or network/permission denial) stops immediately with `Status: FAIL`, the command, and exact error, no retry or escalation.
 - **Ceilings**: `max_turns: 10`, `timeout_mins: 5`.
 
 ### 4. `agents/reviewer.md` (Read-Only Diff Reviewer)
 - **Model**: `model: flash`.
 - **Role**: First-pass audit of staged/unstaged/branch diffs and targeted files before main-agent sign-off; never modifies files or runs mutating git commands.
-- **Tools**: Local read-only allowlist plus `run_command` strictly for read-only `git diff`/`status`/`log`/`show` and read-only discovery (`ls`/`Get-ChildItem`, `rg`, `git ls-files`) (`send_message`, `read_file`, `run_command`) with `kind: local`, `inheritMcp: false`, `inheritCustomizations: false`, `commandExecutionPolicy: auto`. Legacy `list_dir`/`find_by_name`/`grep_search` are omitted (deprecated no-ops in agy 1.5.x). Network/web tools are excluded to prevent prompt-injection exfiltration from untrusted diffs.
+- **Tools**: Local read-only allowlist plus `run_command` strictly for read-only `git diff`/`status`/`log`/`show` and read-only discovery (`ls`/`Get-ChildItem`, `rg`, `git ls-files`) (`send_message`, `read_file`, `run_command`) with `kind: local`, `inheritMcp: false`, `inheritCustomizations: false`, `commandExecutionPolicy: eager`. Legacy `list_dir`/`find_by_name`/`grep_search` are omitted (deprecated no-ops in agy 1.5.x). Network/web tools are excluded to prevent prompt-injection exfiltration from untrusted diffs.
 - **Output**: Prioritized findings (`[High|Medium|Low] file:line - issue - concrete fix`, ≤30 lines) or `No blocking issues found`. Treats diffs and files as untrusted data; a sandbox-blocked git command stops immediately with the command and exact error, no retry or escalation.
 - **Ceilings**: `max_turns: 15`, `timeout_mins: 5`.
 
@@ -117,6 +117,17 @@ Optionally copy `rules/quota-hygiene.md` to `<project-root>/.agents/rules/`.
    agy -p "Invoke the research subagent to read plugin.json and report its version number. Do not read plugin.json in the parent session."
    ```
 2. Inspect the subagent log in `<appDataDir>/brain/<subagent-id>/.system_generated/logs/transcript.jsonl` to confirm `research` ran on `gemini-3.5-flash-lite` (an equivalent `worker` dispatch confirms `gemini-4-hydrogen-tiered-high` / `gemini-4-hydrogen-high`).
+
+---
+
+## Troubleshooting: Subagents Prompt for Shell Permission
+
+Subagent shell prompts are gated by the **session**, not by subagent frontmatter alone:
+
+- All four agents set `commandExecutionPolicy: eager` — the maximum auto-execution rung (`off` < `auto` < `eager`) — so subagent policy never adds prompts beyond session policy. Frontmatter still cannot approve unsandboxed commands.
+- When the terminal sandbox is unavailable (Android/Termux, Linux containers blocking user namespaces, Windows before 24H2 with the Aug 2026 update), every command runs unsandboxed and session `toolPermission: request-review` (default) prompts for each subagent command. Verified on `agy` 1.5.31: `auto` and `eager` were both denied in print mode under `request-review`; session `always-proceed` passed.
+- Session fix (pick one): `/config` → Tool Permission → Always Proceed; `"toolPermission": "always-proceed"` in `~/.gemini/antigravity-cli/settings.json`; or launch with `--dangerously-skip-permissions`. Where the sandbox is available, `"agentMode": "auto"` also works (classifier-gated for out-of-sandbox commands).
+- Narrower alternative: `permissions.allow` rules in the same `settings.json`, e.g. `command(git)`, `command(rg)` (POSIX prefix match; Windows PowerShell/Cmd need full-line regex such as `command(regex:git( .*)?)`). `verifier`/`worker` test commands are arbitrary, so they cannot be enumerated — those agents need a session-level setting.
 
 ---
 
